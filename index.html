@@ -467,12 +467,51 @@ const UI = {
   play: svg(`<path d="M7 4.5v15l12-7.5z" fill="currentColor"/>`, "", "0 0 24 24"),
   pause: svg(`<path d="M6 5h4v14H6zM14 5h4v14h-4z" fill="currentColor"/>`, "", "0 0 24 24")
 };
-/* The sheep is a cloud glyph with legs. It walks the hill in the hero. */
-const sheep = (x, y, wet) => `<g transform="translate(${x} ${y})" id="sheep" pointer-events="none">
-  <path d="M-7 -5v6M-2.5 -5v6M5 -5v6M9 -5v6" stroke="#1d2529" stroke-width="2.2" stroke-linecap="round"/>
-  ${bar(-8, -21, 15, 6.5, "#fff")}${bar(-12, -15.5, 24, 6.5, "#fff")}${bar(-10, -10, 21, 6.5, "#fff")}
-  <rect x="9" y="-20" width="11" height="7.5" rx="3.7" fill="#1d2529"/><circle cx="15.5" cy="-17" r="1.1" fill="#fff"/>
-  ${wet ? `<path d="M1 -21v-15" stroke="#1d2529" stroke-width="1.8"/><path d="M-15 -34a16 11 0 0 1 32 0z" fill="var(--sun)"/>` : ""}</g>`;
+/* Who walks the hill depends on the season and on whether it's light. */
+/* Original animals built from simple shapes, feet at 0,0 and facing right.
+   e: ellipse (centre, radii), r: rounded bar (x, y, w, h, corner), p: closed path. */
+const INK = "#1d2529";
+const legs = (step, colour, tall, xs) => xs.map((x, i) => ["r", x - 1.1 + (step ? (i % 2 ? 1.6 : -1.6) : 0), -tall, 2.2, tall + 1, 1.1, colour]);
+const CREATURES = {
+  sheep: (s, hat) => [...legs(s, INK, 6, [-7, -2.5, 5, 9]),
+    ["r", -8, -21, 15, 6.5, 3.2, "#ffffff"], ["r", -12, -15.5, 24, 6.5, 3.2, "#ffffff"], ["r", -10, -10, 21, 6.5, 3.2, "#ffffff"],
+    ["r", 9, -20, 11, 7.5, 3.7, INK], ["e", 15.5, -17, 1.1, 1.1, "#ffffff"],
+    ["r", 7.5, -18, 3.4, 9, 1.7, "#c8392f"], ["r", 5.2, -12, 3, 7, 1.5, "#c8392f"],
+    ...(hat ? [["p", "M9 -20L18 -20L9 -29Z", "#c8392f"], ["r", 8, -21.5, 11.5, 3, 1.5, "#ffffff"], ["e", 9, -29, 2, 2, "#ffffff"]] : [])],
+  hare: s => [["r", 5.2, -31, 3, 14, 1.5, "#8f6a45"], ["r", 8.6, -31, 3, 14, 1.5, "#b08a60"], ...legs(s, "#8f6a45", 6, [3, 7]),
+    ["e", -1, -9.5, 10, 6.5, "#b08a60"], ["e", -6, -7, 6, 6.5, "#a17c54"], ["r", -9, -1.6, 10, 2.6, 1.3, "#8f6a45"], ["e", -12, -10, 3, 3, "#ffffff"],
+    ["e", 9, -16, 5.4, 4.6, "#b08a60"], ["e", 14, -15.4, 1.1, 1, INK], ["e", 10.6, -17.2, 1, 1, INK]],
+  cow: s => [...legs(s, "#4a3a34", 8, [-10, -5, 5, 9]), ["r", -15.5, -19, 1.6, 11, .8, "#4a3a34"], ["r", -14, -21, 26, 14, 6, "#ffffff"],
+    ["e", -7, -15.5, 5, 4, "#4a3a34"], ["e", 4, -17.5, 4, 3, "#4a3a34"], ["r", 9.5, -27.5, 2, 5, 1, "#d9c9a4"], ["r", 6.5, -24, 5, 3, 1.5, "#4a3a34"],
+    ["r", 9.5, -25, 9, 11, 4, "#ffffff"], ["r", 11.5, -19.5, 9, 6, 3, "#eab0a5"], ["e", 18, -17, .8, .9, "#4a3a34"], ["e", 14.6, -22, 1.1, 1.1, INK]],
+  squirrel: s => [["e", -9, -14.5, 6.5, 10.5, "#c96a2e"], ["e", -8.6, -16, 3.4, 7, "#e08a4a"], ["e", 0, -8.2, 6.8, 7.8, "#b5551f"], ["e", 3, -7, 3.4, 5, "#f2d9b8"],
+    ["r", s ? -4 : -2, -1.8, 9, 2.8, 1.4, "#8f4217"], ["e", 3.6, -21.5, 1.7, 2.6, "#8f4217"], ["e", 6, -17, 5.2, 4.7, "#b5551f"], ["e", 7.8, -18, 1.1, 1.1, INK], ["e", 11, -16.4, 1, .9, INK],
+    ["r", 3, -11.5, 7, 2.2, 1.1, "#8f4217"], ["e", 11, -10, 2.2, 2.8, "#c79a5b"], ["r", 8.6, -13.4, 4.8, 2.4, 1.2, "#6e4a25"]],
+  fox: s => [["p", "M-9 -12C-18 -20 -26 -10 -19 -4C-14 -3 -11 -6 -9 -8Z", "#c55f26"], ["e", -20, -7, 3, 3.2, "#ffffff"], ...legs(s, INK, 7, [-8, -4, 4, 8]),
+    ["r", -11, -14.5, 21, 8.5, 4.2, "#d8712f"], ["e", 9.5, -10.5, 3, 3.6, "#ffffff"], ["p", "M7 -18L7.5 -26L12 -20Z", INK], ["p", "M11.5 -19.5L14.5 -26L16 -18Z", "#c55f26"],
+    ["e", 11.5, -16, 5.4, 4.6, "#d8712f"], ["p", "M12 -19L22 -13.2L12 -11.6Z", "#d8712f"], ["e", 21.4, -13.2, 1.3, 1.2, INK], ["e", 13.4, -16.6, 1, 1.1, INK]],
+  hedgehog: s => [...legs(s, "#5a4334", 3, [-7, -2, 5, 8]), ["p", "M-13 -1L-15 -5L-12.5 -6.5L-13.5 -10.5L-10 -11L-9.5 -15L-6 -13.8L-3.5 -17.5L-.8 -14.6L2.8 -17L4.4 -13.2L8 -13.5L8 -9L10.5 -7L9 -1Z", "#6e5443"],
+    ["p", "M-9 -3L-8 -9L-2 -12L4 -10L6 -4Z", "#8a6c57"], ["p", "M6 -10C11 -10 13 -6 18 -4.2C16 -1 10 -.6 6 -1Z", "#e2c19a"], ["e", 18, -4.4, 1.6, 1.4, INK], ["e", 11.4, -6.2, 1.1, 1.1, INK]],
+  badger: s => [...legs(s, INK, 5, [-9, -4, 4, 8]), ["r", -17, -10, 7, 3.6, 1.8, "#d5d9da"], ["r", -14, -15, 24, 11, 5.5, "#868e92"], ["e", 9, -16, 2.2, 2.2, INK],
+    ["r", 6, -16, 15, 8.5, 4.2, "#ffffff"], ["r", 7, -13.6, 12, 3, 1.5, INK], ["e", 20.4, -11, 1.5, 1.4, INK], ["e", 14, -12.1, .8, .8, "#ffffff"]],
+  owl: s => [["p", s ? "M-1 -24C-8 -36 -18 -38 -26 -34C-20 -30 -14 -24 -3 -19Z" : "M-1 -25C-8 -29 -18 -28 -25 -20C-18 -21 -12 -18 -3 -19Z", "#8f6d49"],
+    ["p", s ? "M2 -24C9 -36 19 -38 27 -34C21 -30 15 -24 4 -19Z" : "M2 -25C9 -29 19 -28 26 -20C19 -21 13 -18 4 -19Z", "#a9835b"],
+    ["e", 0, -21, 6, 7.5, "#a9835b"], ["e", .6, -18.5, 3.8, 4.4, "#efe0c6"], ["e", 1, -27, 5.4, 4.8, "#efe0c6"], ["e", -1.2, -27.4, 1.3, 1.5, INK], ["e", 3.4, -27.4, 1.3, 1.5, INK], ["p", "M.2 -26L2 -26L1.1 -23.6Z", "#d99a2b"]]
+};
+const CAST = {
+  winter: { day: "sheep", night: "fox" }, spring: { day: "hare", night: "hedgehog" },
+  summer: { day: "cow", night: "badger" }, autumn: { day: "squirrel", night: "owl" }
+};
+const seasonOf = (month, south) => ["winter", "spring", "summer", "autumn"][(Math.floor((month + 1) % 12 / 3) + (south ? 2 : 0)) % 4]; // month 0 to 11
+const umbrella = top => [["r", 1, -top - 14, 1.7, 15, .8, INK], ["p", `M-14 ${-top - 12}C-13 ${-top - 27} 17 ${-top - 27} 18 ${-top - 12}Z`, "#f0b92b"]];
+const TALL = { sheep: 20, hare: 17, cow: 20, squirrel: 21, fox: 17, hedgehog: 13, badger: 14 };
+/* The party hat runs from 1 December to Twelfth Night. */
+function creature(month, date, south, day, wet, step) {
+  const name = CAST[seasonOf(month, south)][day ? "day" : "night"], hat = !wet && (month === 11 || (month === 0 && date <= 6));
+  return (wet && TALL[name] ? umbrella(TALL[name]) : []).concat(CREATURES[name](step, hat));
+}
+const shapeSvg = ([kind, ...a]) => kind === "e" ? `<ellipse cx="${a[0]}" cy="${a[1]}" rx="${a[2]}" ry="${a[3]}" fill="${a[4]}"/>`
+  : kind === "r" ? `<rect x="${a[0]}" y="${a[1]}" width="${a[2]}" height="${a[3]}" rx="${a[4]}" fill="${a[5]}"/>` : `<path d="${a[0]}" fill="${a[1]}"/>`;
 
 /* ==================================================================
    D. STATE. Everything lives in localStorage on this device.
@@ -1325,7 +1364,8 @@ function paint() {
 
 /* ==================================================================
    M. HERO: the next 24 hours as a hill. Height is temperature, and rain
-   falls on the hours it is forecast for. Drag the sheep to read any hour.
+   falls on the hours it is forecast for. Drag the animal to read any hour:
+   the sun or moon travels with it, as high as it will really be.
 ================================================================== */
 const ridge = { W: 0, H: 236, x: () => 0, y: () => 0, hours: [] };
 /* A smooth line that never overshoots its points (monotone cubic). */
@@ -1347,17 +1387,7 @@ function ridgeSvg(D, W) {
   const skyOf = h => !h.is_day ? t.sky[2] : t.sky[["clear", "partly"].includes(wx(h.weather_code).kind) ? 0 : 1];
   // Hours beside a change of sky are skipped, which makes dawn and dusk gradual.
   const stops = hs.map((h, i) => i && i < hs.length - 1 && (skyOf(h) !== skyOf(hs[i - 1]) || skyOf(h) !== skyOf(hs[i + 1])) ? "" : `<stop offset="${(i / (hs.length - 1)).toFixed(3)}" stop-color="${skyOf(h)}"/>`).join("");
-  let bodies = "", clouds = "", drops = "";
-  // One sun at the middle of each daylight run, one moon at the middle of each night.
-  for (let a = 0; a < hs.length;) {
-    let b = a; while (b + 1 < hs.length && hs[b + 1].is_day === hs[a].is_day) b++;
-    if (b - a >= 3) {
-      const cx = clamp(x((a + b) / 2), 26, W - 26);
-      if (hs[a].is_day) bodies += `<circle cx="${cx}" cy="48" r="17" fill="var(--sun)" stroke="var(--sun-edge)" stroke-width="1"/>`;
-      else bodies += `<svg x="${cx - 15}" y="33" width="30" height="30" viewBox="0 0 100 100">${moonSvg(moonAt(hs[a].u).angle, D.place.lat < 0).replace(/^<svg[^>]*>|<\/svg>$/g, "")}</svg>`;
-    }
-    a = b + 1;
-  }
+  let clouds = "", drops = "";
   const step = W / (hs.length - 1);
   hs.forEach((h, i) => {
     if (i % 2 === 0 && h.cloud_cover > 25) {
@@ -1379,7 +1409,7 @@ function ridgeSvg(D, W) {
   return `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Hill showing the next 24 hours. Temperature runs from ${fT(lo)} to ${fT(hi)}.">
     <defs><linearGradient id="skyx">${stops}</linearGradient><linearGradient id="skyy" x2="0" y2="1"><stop offset="0" stop-color="var(--sky)"/><stop offset=".3" stop-color="var(--sky)" stop-opacity="0"/></linearGradient></defs>
     <rect width="${W}" height="${H}" fill="url(#skyx)"/><rect width="${W}" height="${H}" fill="url(#skyy)"/>
-    ${bodies}${clouds}<g class="drops">${drops}</g>
+    <g id="orb"></g>${clouds}<g class="drops">${drops}</g>
     <path d="${smooth(pts.map(([a, b], i) => [a, b - 12 - 9 * Math.sin(i / 2.7)]))}V${H}H0Z" fill="var(--hill2)"/>
     <path d="${top}V${H}H0Z" fill="var(--hill)"/>
     ${lab(hi)}${Math.round(cT(hi)) !== Math.round(cT(lo)) ? lab(lo) : ""}${ticks}<g id="flock"></g></svg>`;
@@ -1401,10 +1431,27 @@ function hourLine(h, D) {
   const wind = [ok(h.wind_speed_10m) ? `Wind ${fW(h.wind_speed_10m)} ${compass(h.wind_direction_10m)}`.trim() : "", ok(h.wind_gusts_10m) ? `${ok(h.wind_speed_10m) ? "gusting" : "Gusts of"} ${fW(h.wind_gusts_10m)}` : ""].filter(Boolean).join(", ");
   return `<b>${dow(h.t).slice(0, 3)} ${clock(h.t)}</b> ${w.text}, ${fT(h.temperature_2m)}${ok(h.apparent_temperature) ? ` and feels like ${fT(h.apparent_temperature)}` : ""}${rain}.${wind ? ` ${wind}.` : ""}`;
 }
+/* How high the sun is, from 1 at the day's highest to -1 at the night's lowest. 0 is the horizon. */
+function sunHeight(u, lat, lon) {
+  const r = Math.PI / 180, d = new Date(u), n = (u - Date.UTC(d.getUTCFullYear(), 0, 1)) / DAY, B = 2 * Math.PI * (n - 81) / 365;
+  const tilt = 23.44 * Math.sin(B) * r, late = 9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B); // minutes
+  const turn = ((d.getUTCHours() * 60 + d.getUTCMinutes() + late + lon * 4) / 4 - 180) * r;
+  const a = Math.sin(lat * r) * Math.sin(tilt), b = Math.cos(lat * r) * Math.cos(tilt), v = a + b * Math.cos(turn) + .0145;
+  return v >= 0 ? v / Math.max(a + b + .0145, .02) : v / Math.max(b - a, .02);
+}
+function orbSvg(h, x) {
+  const { lat, lon } = data.place, v = sunHeight(h.u, lat, lon), up = Math.sin(clamp(Math.abs(v), 0, 1) * Math.PI / 2);
+  if (h.is_day) { const y = 150 - 104 * (v > 0 ? up : 0), low = v < .3 ? 1 - Math.max(v, 0) / .3 : 0;
+    return `<circle cx="${x}" cy="${y}" r="${44 + low * 26}" fill="#ff9a4d" opacity="${(.1 + low * .22).toFixed(2)}"/><circle cx="${x}" cy="${y}" r="27" fill="var(--sun)" opacity=".28"/><circle cx="${x}" cy="${y}" r="17" fill="var(--sun)" stroke="var(--sun-edge)" stroke-width="1"/>`; }
+  const y = 128 - 82 * (v < 0 ? up : 0);
+  return `<svg x="${x - 15}" y="${y - 15}" width="30" height="30" viewBox="0 0 100 100">${moonSvg(moonAt(h.u).angle, lat < 0).replace(/^<svg[^>]*>|<\/svg>$/g, "")}</svg>`;
+}
 function moveSheep(i) {
   const hs = ridge.hours; if (hs.length < 2 || !data || !$("#flock")) return;
   sheepAt = clamp(i, 0, hs.length - 1); const h = hs[sheepAt];
-  $("#flock").innerHTML = sheep(clamp(ridge.x(sheepAt), 20, ridge.W - 24), ridge.y(h.temperature_2m) + 1, h.precipitation >= .05);
+  const x = clamp(ridge.x(sheepAt), 30, ridge.W - 30), d = new Date(h.t); // h.t holds local time in its UTC fields
+  $("#flock").innerHTML = `<g transform="translate(${x} ${ridge.y(h.temperature_2m) + 1}) scale(1.1)" pointer-events="none">${creature(d.getUTCMonth(), d.getUTCDate(), data.place.lat < 0, h.is_day, h.precipitation >= .05, sheepAt % 2).map(shapeSvg).join("")}</g>`;
+  $("#orb").innerHTML = safely(() => orbSvg(h, x), "");
   $("#ridge-read").innerHTML = hourLine(h, data);
   const r = $("#ridge-range"); r.value = sheepAt; r.setAttribute("aria-valuetext", $("#ridge-read").textContent);
 }
